@@ -1,0 +1,1033 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>キューブナビ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+/* Layout: one-screen app shell on tablets/desktops (viewer | input), stacked when portrait; phones scroll. */
+:root {
+  --bg: #f3f4f7;
+  --panel: #ffffff;
+  --ink: #161a24;
+  --muted: #5d6474;
+  --line: #dde0e8;
+  --soft: #eceef3;
+  --accent: #d6246e;
+  --accent-ink: #ffffff;
+  --warn-bg: #fdecef;
+  --warn-ink: #9b1538;
+  --ok: #157a4a;
+  --plastic: #1b1d22;
+  --stage: radial-gradient(120% 90% at 50% 30%, #ffffff 0%, #e6e8ef 100%);
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --s-W: #f6f6f1; --s-Y: #ffd500; --s-R: #c8102e; --s-O: #ff6a13; --s-B: #0b4fc4; --s-G: #00a05a; --s-X: #9aa0ab;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11131a; --panel: #1a1d27; --ink: #eceef4; --muted: #9aa1b2; --line: #2d3140; --soft: #232735;
+    --accent: #ff4f93; --accent-ink: #1a0610; --warn-bg: #3a1622; --warn-ink: #ffb3c8; --ok: #5fd39a;
+    --plastic: #07080b;
+    --stage: radial-gradient(120% 90% at 50% 30%, #262a37 0%, #12141b 100%);
+    --s-X: #5b606c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11131a; --panel: #1a1d27; --ink: #eceef4; --muted: #9aa1b2; --line: #2d3140; --soft: #232735;
+  --accent: #ff4f93; --accent-ink: #1a0610; --warn-bg: #3a1622; --warn-ink: #ffb3c8; --ok: #5fd39a;
+  --plastic: #07080b;
+  --stage: radial-gradient(120% 90% at 50% 30%, #262a37 0%, #12141b 100%);
+  --s-X: #5b606c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-block: 10px;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.app { display: flex; flex-direction: column; gap: 10px; max-width: 1400px; margin: 0 auto; }
+header { display: flex; align-items: center; gap: 12px; }
+header h1 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 0.02em; display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.logo { display: inline-grid; grid-template-columns: repeat(3, 6px); gap: 2px; }
+.logo i { width: 6px; height: 6px; border-radius: 1.5px; display: block; }
+header p { margin: 0; color: var(--muted); font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.help-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 4px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+
+.main { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+
+/* ---------- Viewer ---------- */
+.viewer { overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.stage { position: relative; background: var(--stage); aspect-ratio: 4 / 3; max-width: 100%; touch-action: none; cursor: grab; min-height: 0; }
+.stage.paintable { cursor: crosshair; }
+.stage canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+.stage-tag { position: absolute; left: 10px; top: 10px; font-size: 12px; font-weight: 700; background: var(--panel); border: 1px solid var(--line); padding: 2px 10px; border-radius: 99px; }
+.view-btns { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+.chip-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 3px 11px; font-size: 12px; cursor: pointer; }
+.stage-hint { position: absolute; left: 10px; right: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+
+.now { padding: 10px 14px 4px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; align-items: center; }
+.now .note { font-family: var(--font-mono); font-weight: 700; font-size: 40px; line-height: 1; min-width: 2.2ch; color: var(--accent); grid-row: span 2; }
+.now .desc { font-size: 17px; font-weight: 700; line-height: 1.35; }
+.now .sub { color: var(--muted); font-size: 12px; }
+.now.idle .note { color: var(--muted); }
+
+.progress { height: 4px; background: var(--soft); margin: 6px 14px 0; border-radius: 4px; overflow: hidden; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
+.controls { display: flex; align-items: center; gap: 8px; padding: 8px 14px; flex-wrap: wrap; }
+.ctl { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); cursor: pointer; display: grid; place-items: center; }
+.ctl:disabled { opacity: 0.4; cursor: default; }
+.ctl.play { width: 60px; background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.ctl svg { width: 20px; height: 20px; fill: currentColor; }
+.speed { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.speed input { width: 120px; accent-color: var(--accent); }
+.speed output { font-family: var(--font-mono); color: var(--ink); min-width: 3.6ch; }
+.moves { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 14px 12px; overflow-y: auto; align-content: flex-start; }
+.mv { font-family: var(--font-mono); font-weight: 700; font-size: 14px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 2px 8px; cursor: pointer; display: inline-flex; gap: 5px; align-items: baseline; }
+.mv small { font-size: 10px; color: var(--muted); font-weight: 500; }
+.mv.done { opacity: 0.45; }
+.mv.next { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.mv.next small { color: inherit; }
+.moves .empty { color: var(--muted); font-size: 13px; }
+
+/* ---------- Input panel ---------- */
+.panel { padding: 12px; display: grid; gap: 10px; min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "tabs" "faces" "editor" "tools" "solve"; }
+.tabs { grid-area: tabs; display: grid; grid-template-columns: 1fr 1fr; background: var(--soft); border-radius: 12px; padding: 4px; gap: 4px; }
+.tab { border: 0; background: transparent; border-radius: 9px; padding: 6px; cursor: pointer; font-weight: 700; display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.tab small { font-weight: 400; font-size: 11px; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.tab .bad { color: var(--warn-ink); font-weight: 700; }
+
+/* face picker (mini net) */
+.faces { grid-area: faces; display: flex; gap: 12px; align-items: center; }
+.mini { --m: 10px; display: grid; grid-template-columns: repeat(4, auto); gap: 3px; flex: none; }
+.mface { display: grid; grid-template-columns: repeat(3, var(--m)); gap: 1px; padding: 2px; background: var(--plastic); border-radius: 4px; border: 0; cursor: pointer; outline: 2px solid transparent; outline-offset: 1px; }
+.mface i { width: var(--m); height: var(--m); border-radius: 1.5px; display: block; }
+.mface[aria-pressed="true"] { outline-color: var(--accent); }
+.mface.bad { box-shadow: 0 0 0 2px var(--warn-ink); }
+.steps { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; }
+.steps b { font-size: 15px; }
+.steps .how { color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+/* big face editor */
+.editor { grid-area: editor; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; container-type: inline-size; }
+.big { --bc: clamp(44px, calc((100cqw - 80px) / 3), 78px); display: grid; grid-template-columns: 22px auto 22px; grid-template-rows: 22px auto 22px; gap: 4px; }
+.bar { border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: rgba(0,0,0,0.6); white-space: nowrap; overflow: hidden; }
+.bar.t { grid-area: 1 / 2; } .bar.b { grid-area: 3 / 2; }
+.bar.l { grid-area: 2 / 1; writing-mode: vertical-rl; } .bar.r { grid-area: 2 / 3; writing-mode: vertical-rl; }
+.bar.dark { color: rgba(255,255,255,0.85); }
+.bigface { grid-area: 2 / 2; display: grid; grid-template-columns: repeat(3, var(--bc)); gap: 5px; padding: 6px; background: var(--plastic); border-radius: 12px; touch-action: none; }
+.cell { width: var(--bc); height: var(--bc); border-radius: 8px; border: 0; padding: 0; cursor: pointer; position: relative; transition: transform 0.08s; }
+.cell:active { transform: scale(0.94); }
+.cell.center { cursor: default; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: rgba(0,0,0,0.5); }
+.cell.center.dark { color: rgba(255,255,255,0.8); }
+.cell.err { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--accent); z-index: 1; }
+.cell.X::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; color: rgba(255,255,255,0.75); font-size: calc(var(--bc) * 0.36); }
+.palette { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.sw { width: 48px; height: 48px; border-radius: 12px; border: 2px solid var(--line); cursor: pointer; position: relative; display: grid; place-items: center; }
+.sw[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); transform: translateY(-2px); }
+.sw .cnt { position: absolute; right: -6px; bottom: -7px; font-size: 10px; font-family: var(--font-mono); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0 4px; line-height: 1.5; color: var(--ink); }
+.sw .cnt.off { color: var(--warn-ink); border-color: var(--warn-ink); }
+.sw.X { font-size: 11px; font-weight: 700; color: #fff; }
+.facenav { display: flex; gap: 8px; width: 100%; justify-content: center; }
+.navbtn { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-weight: 700; }
+
+.tools { grid-area: tools; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tool { border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+select.tool { padding-right: 6px; }
+.seq-row { display: flex; gap: 6px; width: 100%; }
+.seq-row input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 14px; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+
+.solvebox { grid-area: solve; display: flex; flex-direction: column; gap: 6px; }
+.errors { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 8px 12px; font-size: 13px; max-height: 110px; overflow-y: auto; }
+.errors ul { margin: 2px 0 0; padding-left: 18px; }
+.solve { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 900; font-size: 17px; border-radius: 12px; padding: 12px; cursor: pointer; letter-spacing: 0.04em; }
+.solve:disabled { opacity: 0.55; cursor: progress; }
+.status { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 1.5em; }
+.status.ok { color: var(--ok); font-weight: 700; }
+.spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: sp 0.8s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+
+/* help overlay */
+.overlay { position: fixed; inset: 0; background: rgba(10, 12, 18, 0.5); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.sheet { background: var(--panel); border-radius: 16px; max-width: 560px; width: 100%; max-height: 90%; overflow-y: auto; padding: 18px 20px; display: grid; gap: 12px; font-size: 14px; }
+.sheet h2 { margin: 0; font-size: 18px; }
+.sheet h3 { margin: 0 0 2px; font-size: 14px; }
+.sheet p { margin: 0; color: var(--muted); }
+.sheet code { font-family: var(--font-mono); color: var(--ink); font-weight: 700; }
+
+/* ---------- One-screen shell (tablets & desktops) ---------- */
+@media (min-width: 700px) and (min-height: 560px) {
+  html, body { height: 100%; }
+  body { overflow: hidden; }
+  .app { height: 100%; }
+  .main { flex: 1; min-height: 0; }
+  .viewer, .panel { height: 100%; }
+  .stage { aspect-ratio: auto; flex: 1 1 0; }
+  .moves { flex: 0 1 auto; max-height: 92px; }
+  .panel { grid-template-rows: auto auto minmax(0, 1fr) auto auto; overflow: hidden; }
+  .editor { container-type: size; justify-content: center; }
+  .big { --bc: clamp(34px, min(calc((100cqw - 70px) / 3), calc((100cqh - 190px) / 3)), 84px); }
+}
+/* landscape: side by side */
+@media (min-width: 700px) and (min-height: 560px) and (min-aspect-ratio: 1/1) {
+  .main { grid-template-columns: minmax(0, 1.15fr) minmax(360px, 1fr); }
+}
+/* portrait tablet: viewer on top, input below with two columns */
+@media (min-width: 700px) and (min-height: 560px) and (max-aspect-ratio: 1/1) {
+  .main { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .panel { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "tabs editor" "faces editor" "tools editor" "solve editor"; }
+  .tools { align-content: flex-start; }
+  .big { --bc: clamp(34px, min(calc((100cqw - 70px) / 3), calc((100cqh - 150px) / 3)), 84px); }
+}
+@media (max-width: 699px) { header p { display: none; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } .progress div { transition: none; } .cell { transition: none; } }
+</style>
+
+<div class="app">
+  <header>
+    <h1><span class="logo" aria-hidden="true">
+      <i style="background:var(--s-W)"></i><i style="background:var(--s-R)"></i><i style="background:var(--s-G)"></i>
+      <i style="background:var(--s-Y)"></i><i style="background:var(--s-B)"></i><i style="background:var(--s-O)"></i>
+      <i style="background:var(--s-G)"></i><i style="background:var(--s-W)"></i><i style="background:var(--s-R)"></i>
+    </span>キューブナビ</h1>
+    <p>今の盤面と作りたい盤面を入れると、できるだけ短い回し方をアニメーションで案内します。</p>
+    <button class="help-btn" id="helpBtn" type="button">使い方・記号</button>
+  </header>
+
+  <div class="main">
+    <section class="card viewer" aria-label="3Dキューブと再生">
+      <div class="stage" id="stage">
+        <span class="stage-tag" id="stageTag">今の盤面</span>
+        <div class="view-btns">
+          <button class="chip-btn" id="flipView" type="button">裏側を見る</button>
+          <button class="chip-btn" id="resetView" type="button">向きを戻す</button>
+        </div>
+        <span class="stage-hint" id="stageHint">キューブのマスをタップしても塗れます ／ ドラッグで回転</span>
+      </div>
+      <div class="now idle" id="now" aria-live="polite">
+        <div class="note" id="nowNote">–</div>
+        <div class="desc" id="nowDesc">盤面を入れて「手順を計算」を押してね</div>
+        <div class="sub" id="nowSub">&nbsp;</div>
+      </div>
+      <div class="progress"><div id="prog"></div></div>
+      <div class="controls">
+        <button class="ctl" id="bFirst" type="button" aria-label="最初に戻る" title="最初に戻る"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="ctl" id="bPrev" type="button" aria-label="1手戻る" title="1手戻る（←キー）"><svg viewBox="0 0 24 24"><path d="M18 5v14L7 12z"/></svg></button>
+        <button class="ctl play" id="bPlay" type="button" aria-label="再生" title="再生／一時停止（スペースキー）"><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 5v14l12-7z"/></svg></button>
+        <button class="ctl" id="bNext" type="button" aria-label="1手進む" title="1手進む（→キー）"><svg viewBox="0 0 24 24"><path d="M6 5v14l11-7z"/></svg></button>
+        <button class="ctl" id="bLast" type="button" aria-label="最後まで進む" title="最後まで進む"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <label class="speed" for="speed">速さ <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"><output id="speedOut">1×</output></label>
+      </div>
+      <div class="moves" id="moves"></div>
+    </section>
+
+    <section class="card panel" aria-label="盤面の入力">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tabCur" aria-selected="true" type="button">今の盤面<small id="tabCurSub">スタート</small></button>
+        <button class="tab" role="tab" id="tabTgt" aria-selected="false" type="button">作りたい盤面<small id="tabTgtSub">ゴール</small></button>
+      </div>
+
+      <div class="faces">
+        <div class="mini" id="mini" aria-label="塗る面を選ぶ"></div>
+        <div class="steps">
+          <b id="faceTitle">前の面（緑）</b>
+          <span class="how" id="faceHow"></span>
+        </div>
+      </div>
+
+      <div class="editor">
+        <div class="big">
+          <div class="bar t" id="barT"></div>
+          <div class="bar l" id="barL"></div>
+          <div class="bigface" id="bigface"></div>
+          <div class="bar r" id="barR"></div>
+          <div class="bar b" id="barB"></div>
+        </div>
+        <div class="palette" id="palette" aria-label="塗る色"></div>
+        <div class="facenav">
+          <button class="navbtn" id="prevFace" type="button">← 前の面へ</button>
+          <button class="navbtn" id="nextFace" type="button">次の面へ →</button>
+        </div>
+      </div>
+
+      <div class="tools">
+        <button class="tool" id="tSolved" type="button">そろった状態</button>
+        <button class="tool" id="tGray" type="button">ぜんぶ消す</button>
+        <button class="tool" id="tRandom" type="button">ランダム</button>
+        <select class="tool" id="presetSel" aria-label="模様のお手本">
+          <option value="">模様のお手本…</option>
+        </select>
+        <button class="tool" id="seqToggle" type="button" aria-expanded="false">回し方で作る</button>
+        <div class="seq-row" id="seqRow" hidden>
+          <input id="seqIn" type="text" placeholder="例: R U R' U'" autocomplete="off" spellcheck="false" aria-label="回し方">
+          <button class="tool" id="seqGo" type="button">反映</button>
+        </div>
+      </div>
+
+      <div class="solvebox">
+        <div class="errors" id="errors" hidden></div>
+        <button class="solve" id="solveBtn" type="button">手順を計算</button>
+        <div class="status" id="status"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="overlay" id="help" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">使い方</h2>
+    <div><h3>1. 今の盤面を塗る</h3><p>白を上・緑を手前にして持ち、「前 → 右 → 後 → 左 → 上 → 下」の順に1面ずつ塗ります。大きなマスのまわりの色帯が「その方向にくる面」です。3Dのキューブを直接タップしても塗れます。</p></div>
+    <div><h3>2. 作りたい盤面を選ぶ</h3><p>「作りたい盤面」タブで、そろった状態や模様のお手本を選ぶか、自分で塗ります。</p></div>
+    <div><h3>3. 手順を計算して再生</h3><p>▶ で再生、◀ ▶ で1手ずつ戻る・進む。速さはスライダーで変えられます。回している間はキューブを持ち替えません。</p></div>
+    <div><h3>記号の読み方</h3><p><code>R</code> 右 ・ <code>L</code> 左 ・ <code>U</code> 上 ・ <code>D</code> 下 ・ <code>F</code> 手前 ・ <code>B</code> 奥。文字だけはその面を正面から見て時計回り、<code>'</code> は反時計回り、<code>2</code> は2回（180°）。</p></div>
+    <div><h3>手数について</h3><p>2フェーズ法で見つけた手順を数秒かけてさらに短くします。ほぼ最短ですが、数学的な最短の保証はありません。</p></div>
+    <button class="solve" id="helpClose" type="button">閉じる</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/cube.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js"></script>
+<script>
+(() => {
+'use strict';
+/* ================= Cube model (facelets in URFDLB order, 9 each) ================= */
+const FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
+const FACE_COLOR = { U: 'W', R: 'R', F: 'G', D: 'Y', L: 'O', B: 'B' };
+const COLOR_FACE = Object.fromEntries(Object.entries(FACE_COLOR).map(([f, c]) => [c, f]));
+const COLOR_NAME = { W: '白', Y: '黄', R: '赤', O: 'オレンジ', B: '青', G: '緑', X: '未入力' };
+const FACE_JP = { U: '上', R: '右', F: '前', D: '下', L: '左', B: '後' };
+const NORMAL = { U: [0, 1, 0], R: [1, 0, 0], F: [0, 0, 1], D: [0, -1, 0], L: [-1, 0, 0], B: [0, 0, -1] };
+const SOLVED = FACES.map(f => FACE_COLOR[f].repeat(9)).join('').split('');
+const DARK_COLORS = new Set(['R', 'B', 'G', 'X']);
+
+function faceletPos(f, r, c) {
+  switch (f) {
+    case 'U': return [c - 1, 1, r - 1];
+    case 'R': return [1, 1 - r, 1 - c];
+    case 'F': return [c - 1, 1 - r, 1];
+    case 'D': return [c - 1, -1, 1 - r];
+    case 'L': return [-1, 1 - r, c - 1];
+    case 'B': return [1 - c, 1 - r, -1];
+  }
+}
+const FL = [];
+FACES.forEach(f => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) FL.push({ face: f, pos: faceletPos(f, r, c), n: NORMAL[f] }); });
+const flKey = (p, n) => p.join(',') + '|' + n.join(',');
+const FL_INDEX = new Map(FL.map((s, i) => [flKey(s.pos, s.n), i]));
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function rotCW(v, n) {
+  const d = dot(v, n);
+  const cx = [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]];
+  return [d * n[0] - cx[0], d * n[1] - cx[1], d * n[2] - cx[2]];
+}
+const DEST = {};
+FACES.forEach(f => {
+  const n = NORMAL[f];
+  DEST[f] = FL.map((s, i) => dot(s.pos, n) === 1 ? FL_INDEX.get(flKey(rotCW(s.pos, n), rotCW(s.n, n))) : i);
+});
+function applyMove(state, mv) {
+  let s = state;
+  for (let k = 0; k < mv.amount; k++) {
+    const ns = s.slice(); const d = DEST[mv.face];
+    for (let i = 0; i < 54; i++) ns[d[i]] = s[i];
+    s = ns;
+  }
+  return s;
+}
+function parseMoves(str) {
+  const cleaned = str.replace(/\s+/g, ' ');
+  const bad = cleaned.replace(/[URFDLB](2'|2’|2|'|’)?/g, '').replace(/\s/g, '');
+  if (bad.length) return null;
+  const out = []; const re = /([URFDLB])(2'|2’|2|'|’)?/g; let m;
+  while ((m = re.exec(cleaned))) out.push({ face: m[1], amount: !m[2] ? 1 : m[2].startsWith('2') ? 2 : 3 });
+  return out;
+}
+const mvStr = m => m.face + (m.amount === 2 ? '2' : m.amount === 3 ? "'" : '');
+const inv = m => ({ face: m.face, amount: m.amount === 2 ? 2 : 4 - m.amount });
+const applySeq = (state, seq) => seq.reduce(applyMove, state);
+
+const CORNERS = [[8, 9, 20], [6, 18, 38], [0, 36, 47], [2, 45, 11], [29, 26, 15], [27, 44, 24], [33, 53, 42], [35, 17, 51]];
+const EDGES = [[5, 10], [7, 19], [3, 37], [1, 46], [32, 16], [28, 25], [30, 43], [34, 52], [23, 12], [21, 41], [50, 39], [48, 14]];
+const solvedColors = fs => fs.map(f => SOLVED[f]);
+const C_COL = CORNERS.map(solvedColors), E_COL = EDGES.map(solvedColors);
+const permParity = p => { let s = 0; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (p[i] > p[j]) s++; return s % 2; };
+const pieceName = cols => cols.map(c => COLOR_NAME[c]).join('・');
+
+function validate(s) {
+  const errs = [];
+  const gray = s.map((c, i) => c === 'X' ? i : -1).filter(i => i >= 0);
+  if (gray.length) { errs.push({ msg: `まだ塗っていないマス（？）が ${gray.length} 個あります。`, cells: gray }); return errs; }
+  const cnt = {}; s.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
+  const off = Object.keys(COLOR_FACE).filter(c => (cnt[c] || 0) !== 9);
+  if (off.length) {
+    off.forEach(c => errs.push({ msg: `${COLOR_NAME[c]}が ${cnt[c] || 0} 個あります（各色9個ずつのはず）。`, cells: [] }));
+    return errs;
+  }
+  const cp = [], eo = [], co = [], ep = [];
+  const seenC = {}, seenE = {};
+  CORNERS.forEach((fs, i) => {
+    const cols = fs.map(f => s[f]);
+    const k = cols.findIndex(c => c === 'W' || c === 'Y');
+    const kCount = cols.filter(c => c === 'W' || c === 'Y').length;
+    let j = -1;
+    if (kCount === 1) j = C_COL.findIndex(cc => cc[0] === cols[k] && cc[1] === cols[(k + 1) % 3] && cc[2] === cols[(k + 2) % 3]);
+    if (j < 0) { errs.push({ msg: `角の「${pieceName(cols)}」という組み合わせは実際のキューブにありません。`, cells: fs }); return; }
+    if (seenC[j] !== undefined) { errs.push({ msg: `角のパーツ「${pieceName(C_COL[j])}」が2つあります。`, cells: fs.concat(CORNERS[seenC[j]]) }); return; }
+    seenC[j] = i; cp[i] = j; co[i] = k;
+  });
+  EDGES.forEach((fs, i) => {
+    const cols = fs.map(f => s[f]);
+    let j = E_COL.findIndex(ec => ec[0] === cols[0] && ec[1] === cols[1]), o = 0;
+    if (j < 0) { j = E_COL.findIndex(ec => ec[0] === cols[1] && ec[1] === cols[0]); o = 1; }
+    if (j < 0) { errs.push({ msg: `辺の「${pieceName(cols)}」という組み合わせは実際のキューブにありません。`, cells: fs }); return; }
+    if (seenE[j] !== undefined) { errs.push({ msg: `辺のパーツ「${pieceName(E_COL[j])}」が2つあります。`, cells: fs.concat(EDGES[seenE[j]]) }); return; }
+    seenE[j] = i; ep[i] = j; eo[i] = o;
+  });
+  if (errs.length) return errs;
+  const tail = '回すだけではこの状態になりません。入力ミスか、シールの貼り間違い・組み直しの可能性があります。';
+  if (co.reduce((a, b) => a + b, 0) % 3) errs.push({ msg: '角のパーツが1つだけねじれた状態です。' + tail, cells: [] });
+  if (eo.reduce((a, b) => a + b, 0) % 2) errs.push({ msg: '辺のパーツが1つだけ裏返った状態です。' + tail, cells: [] });
+  if (permParity(cp) !== permParity(ep)) errs.push({ msg: '2つのパーツだけが入れ替わった状態です。' + tail, cells: [] });
+  return errs;
+}
+function relabel(cur, tgt) {
+  const g = {}, res = new Array(54);
+  const pieces = CORNERS.concat(EDGES);
+  pieces.forEach(fs => { const k = fs.map(f => tgt[f]).sort().join(''); fs.forEach(f => g[k + '|' + tgt[f]] = FL[f].face); });
+  pieces.forEach(fs => { const k = fs.map(f => cur[f]).sort().join(''); fs.forEach(f => res[f] = g[k + '|' + cur[f]]); });
+  FACES.forEach((f, i) => res[i * 9 + 4] = f);
+  return res.join('');
+}
+
+/* ================= Solver (Web Worker, main-thread fallback) ================= */
+const LIB = ['https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/cube.js', 'https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js'];
+const WORKER_SRC = `
+importScripts(${LIB.map(u => JSON.stringify(u)).join(',')});
+Cube.initSolver();
+postMessage({ type: 'ready' });
+function trySolve(c, d) { try { const s = c.solveUpright(d); return s === null || s === undefined ? null : s; } catch (e) { return null; } }
+onmessage = (e) => {
+  const { id, str } = e.data;
+  const c = Cube.fromString(str);
+  let best = trySolve(c, 22);
+  if (best === null) { postMessage({ type: 'done', id, sol: null }); return; }
+  postMessage({ type: 'better', id, sol: best });
+  let n = best.trim() ? best.trim().split(/\\s+/).length : 0;
+  while (n > 1) {
+    const s = trySolve(c, n - 1);
+    if (s === null) break;
+    best = s; n = s.trim() ? s.trim().split(/\\s+/).length : 0;
+    postMessage({ type: 'better', id, sol: best });
+  }
+  postMessage({ type: 'done', id, sol: best });
+};`;
+const Solver = {
+  worker: null, ready: false, mode: 'worker', job: null, readyWaiters: [],
+  start() {
+    try {
+      const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+      const w = new Worker(url);
+      this.worker = w; this.ready = false;
+      const failTimer = setTimeout(() => { if (!this.ready && this.worker === w) this.fallback(); }, 25000);
+      w.onmessage = (e) => this.onMsg(e.data, failTimer);
+      w.onerror = () => { clearTimeout(failTimer); if (this.worker === w) this.fallback(); };
+    } catch (e) { this.fallback(); }
+  },
+  fallback() {
+    if (this.worker) { try { this.worker.terminate(); } catch (e) {} }
+    this.worker = null; this.mode = 'main';
+    setTimeout(() => {
+      try { Cube.initSolver(); this.setReady(); } catch (e) { setStatus('計算エンジンを読み込めませんでした。ページを開き直してみてね。'); }
+    }, 50);
+  },
+  setReady() { this.ready = true; this.readyWaiters.splice(0).forEach(f => f()); },
+  whenReady() { return this.ready ? Promise.resolve() : new Promise(r => this.readyWaiters.push(r)); },
+  onMsg(d, failTimer) {
+    if (d.type === 'ready') { clearTimeout(failTimer); this.setReady(); return; }
+    const job = this.job; if (!job || job.id !== d.id) return;
+    if (d.type === 'better') { job.best = d.sol; job.onBetter(d.sol); }
+    if (d.type === 'done') this.finish(d.sol);
+  },
+  finish(sol) {
+    const job = this.job; if (!job) return;
+    clearTimeout(job.timer); this.job = null; job.resolve(sol === undefined ? job.best : sol);
+  },
+  stopEarly() {
+    const job = this.job; if (!job || this.mode !== 'worker') return;
+    const best = job.best;
+    this.worker.terminate(); this.worker = null; this.ready = false;
+    this.finish(best);
+    this.start();
+  },
+  solve(str, onBetter, budgetMs = 6000) {
+    if (this.mode === 'main') return this.solveMain(str, onBetter);
+    return new Promise(resolve => {
+      const id = Math.random().toString(36).slice(2);
+      this.job = { id, best: null, onBetter, resolve };
+      this.job.timer = setTimeout(() => this.stopEarly(), budgetMs);
+      this.worker.postMessage({ id, str });
+    });
+  },
+  solveMain(str, onBetter) {
+    return new Promise(resolve => setTimeout(() => {
+      const c = Cube.fromString(str);
+      const t0 = performance.now();
+      const tryS = d => { try { return c.solveUpright(d); } catch (e) { return null; } };
+      let best = tryS(22); if (best === null) return resolve(null);
+      onBetter(best);
+      let n = best.trim() ? best.trim().split(/\s+/).length : 0;
+      while (n > 1 && performance.now() - t0 < 1500) {
+        const s = tryS(n - 1); if (s === null) break; best = s; n = s.trim().split(/\s+/).length;
+      }
+      resolve(best);
+    }, 30));
+  }
+};
+
+/* ================= 3D view ================= */
+const stage = document.getElementById('stage');
+const HEX = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  ['W', 'Y', 'R', 'O', 'B', 'G', 'X'].forEach(c => HEX[c] = cs.getPropertyValue('--s-' + c).trim() || '#999');
+  HEX.accent = cs.getPropertyValue('--accent').trim() || '#d6246e';
+}
+readColors();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x000000, 0);
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 100);
+camera.position.set(0, 0, 11.5);
+scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+const dl = new THREE.DirectionalLight(0xffffff, 0.42); dl.position.set(3, 6, 8); scene.add(dl);
+const world = new THREE.Group(); scene.add(world);
+
+const FRONT_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.52, -0.62, 0, 'XYZ'));
+const BACK_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.52, -0.62 + Math.PI, 0, 'XYZ'));
+const VIEW_UP = { U: [0, 0, -1], D: [0, 0, 1], F: [0, 1, 0], R: [0, 1, 0], B: [0, 1, 0], L: [0, 1, 0] };
+function faceQuat(f) {
+  const n = new THREE.Vector3(...NORMAL[f]), up = new THREE.Vector3(...VIEW_UP[f]);
+  const right = new THREE.Vector3().crossVectors(up, n);
+  const m = new THREE.Matrix4().makeBasis(right, up, n);
+  const q = new THREE.Quaternion().setFromRotationMatrix(m).invert();
+  return new THREE.Quaternion().setFromEuler(new THREE.Euler(0.32, -0.38, 0, 'XYZ')).multiply(q);
+}
+world.quaternion.copy(FRONT_Q);
+
+function roundedRect(w, r) {
+  const s = new THREE.Shape(), h = w / 2;
+  s.moveTo(-h + r, -h); s.lineTo(h - r, -h); s.quadraticCurveTo(h, -h, h, -h + r);
+  s.lineTo(h, h - r); s.quadraticCurveTo(h, h, h - r, h); s.lineTo(-h + r, h);
+  s.quadraticCurveTo(-h, h, -h, h - r); s.lineTo(-h, -h + r); s.quadraticCurveTo(-h, -h, -h + r, -h);
+  return new THREE.ShapeGeometry(s, 4);
+}
+const bodyGeo = new THREE.BoxGeometry(0.97, 0.97, 0.97);
+const bodyMat = new THREE.MeshLambertMaterial({ color: 0x15161a });
+const stickerGeo = roundedRect(0.84, 0.12);
+const cubies = []; const stickerMeshes = new Array(54);
+for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+  if (!x && !y && !z) continue;
+  const g = new THREE.Group(); g.position.set(x, y, z); g.userData.pos = [x, y, z];
+  g.add(new THREE.Mesh(bodyGeo, bodyMat));
+  world.add(g); cubies.push(g);
+}
+const Z = new THREE.Vector3(0, 0, 1);
+FL.forEach((s, i) => {
+  const cub = cubies.find(c => c.userData.pos.every((v, k) => v === s.pos[k]));
+  const m = new THREE.Mesh(stickerGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  const n = new THREE.Vector3(...s.n);
+  m.position.copy(n.clone().multiplyScalar(0.487));
+  m.quaternion.setFromUnitVectors(Z, n);
+  m.userData.index = i;
+  cub.add(m); stickerMeshes[i] = m;
+});
+function paint3D(state) { state.forEach((c, i) => stickerMeshes[i].material.color.set(HEX[c])); }
+
+/* Direction arrows */
+const arrowMat = new THREE.MeshBasicMaterial({ color: HEX.accent });
+let arrowObj = null;
+function clearArrow() { if (arrowObj) { world.remove(arrowObj); arrowObj.traverse(o => o.geometry && o.geometry.dispose()); arrowObj = null; } }
+function cone() { return new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 20), arrowMat); }
+function makeArrow(mv) {
+  const grp = new THREE.Group(); const q = mv.amount === 3 ? -1 : 1;
+  if (mv.face === 'F') {
+    const r = 1.05, z = 1.58, arc = Math.PI * 1.45, a0 = 0.15;
+    const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 8, 60, arc), arrowMat);
+    t.rotation.z = a0; t.position.z = z; grp.add(t);
+    const addHead = (ang, dir) => {
+      const h = cone(); h.position.set(r * Math.cos(ang), r * Math.sin(ang), z);
+      h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(ang) * dir, Math.cos(ang) * dir, 0));
+      grp.add(h);
+    };
+    if (q === 1) { addHead(a0, -1); if (mv.amount === 2) addHead(a0 + 0.5, -1); }
+    else addHead(a0 + arc, 1);
+  } else {
+    const strip = mv.face === 'B' ? [0, 1, 0] : [0, 0, 1];
+    const travel = rotCW(strip, NORMAL[mv.face]);
+    const n = NORMAL[mv.face];
+    const center = new THREE.Vector3(n[0] + strip[0] * 1.6, n[1] + strip[1] * 1.6, n[2] + strip[2] * 1.6);
+    const dir = new THREE.Vector3(...travel).multiplyScalar(q);
+    const len = 2.3;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 12), arrowMat);
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    shaft.position.copy(center); grp.add(shaft);
+    (mv.amount === 2 ? [len / 2, len / 2 - 0.36] : [len / 2]).forEach(off => {
+      const h = cone(); h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      h.position.copy(center.clone().add(dir.clone().multiplyScalar(off))); grp.add(h);
+    });
+  }
+  return grp;
+}
+function showArrow(mv) { clearArrow(); if (!mv) return; arrowObj = makeArrow(mv); world.add(arrowObj); }
+
+/* Turn animation */
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let speed = 1;
+function animateTurn(mv) {
+  return new Promise(resolve => {
+    const n = NORMAL[mv.face];
+    const layer = cubies.filter(c => dot(c.userData.pos, n) === 1);
+    const pivot = new THREE.Group(); world.add(pivot);
+    layer.forEach(c => pivot.add(c));
+    const axis = new THREE.Vector3(...n);
+    const total = -Math.PI / 2 * (mv.amount === 3 ? -1 : mv.amount);
+    const dur = reduceMotion ? 1 : (mv.amount === 2 ? 720 : 480) / speed;
+    const t0 = performance.now();
+    const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    function frame(now) {
+      const t = Math.min(1, (now - t0) / dur);
+      pivot.quaternion.setFromAxisAngle(axis, total * ease(t));
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        layer.forEach(c => { world.add(c); c.position.set(...c.userData.pos); c.quaternion.identity(); });
+        world.remove(pivot); resolve();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+/* View: tween, drag to rotate, tap to paint */
+let viewTween = null;
+function tweenView(target) {
+  const from = world.quaternion.clone(); const t0 = performance.now(); const dur = reduceMotion ? 1 : 550;
+  viewTween = now => {
+    const t = Math.min(1, (now - t0) / dur);
+    world.quaternion.copy(from).slerp(target, 1 - Math.pow(1 - t, 3));
+    if (t >= 1) viewTween = null;
+  };
+}
+const raycaster = new THREE.Raycaster(); const ndc = new THREE.Vector2();
+function pickSticker(x, y) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(cubies, true);
+  const h = hits.find(h => h.object.userData.index !== undefined) ;
+  if (!h || hits[0].object !== h.object) return -1;
+  return h.object.userData.index;
+}
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+  stage.setPointerCapture(e.pointerId); viewTween = null;
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+  if (!drag.moved) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  world.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * 0.01))
+    .premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * 0.01));
+});
+stage.addEventListener('pointerup', e => {
+  if (drag && !drag.moved && mode === 'edit') {
+    const i = pickSticker(e.clientX, e.clientY);
+    if (i >= 0 && i % 9 !== 4) { paintCell(i); selectFace(FL[i].face, false); }
+  }
+  drag = null;
+});
+stage.addEventListener('pointercancel', () => { drag = null; });
+let backView = false;
+function homeView() { return mode === 'edit' ? faceQuat(curFace) : FRONT_Q; }
+document.getElementById('flipView').onclick = () => {
+  backView = !backView; tweenView(backView ? BACK_Q : homeView());
+  document.getElementById('flipView').textContent = backView ? '戻す' : '裏側を見る';
+};
+document.getElementById('resetView').onclick = () => { backView = false; tweenView(homeView()); document.getElementById('flipView').textContent = '裏側を見る'; };
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  const fitH = 6.2 / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
+  camera.position.z = Math.max(fitH, fitH / Math.min(1, camera.aspect));
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+(function loop(now) { if (viewTween) viewTween(now); renderer.render(scene, camera); requestAnimationFrame(loop); })(performance.now());
+
+/* ================= App state ================= */
+const EXAMPLE = parseMoves("R2 U F' L D2 R' B U2 L' F");
+const boards = { cur: applySeq(SOLVED, EXAMPLE), tgt: SOLVED.slice() };
+let editing = 'cur', brush = 'W', curFace = 'F', mode = 'edit';
+let sol = [], states = [], idx = 0, playing = false, busy = false, solving = false;
+const errorCells = { cur: new Set(), tgt: new Set() };
+const $ = id => document.getElementById(id);
+
+const FACE_ORDER = ['F', 'R', 'B', 'L', 'U', 'D'];
+const NEIGHBORS = { F: ['U', 'R', 'D', 'L'], R: ['U', 'B', 'D', 'F'], B: ['U', 'L', 'D', 'R'], L: ['U', 'F', 'D', 'B'], U: ['B', 'R', 'F', 'L'], D: ['F', 'R', 'B', 'L'] };
+const HOW = {
+  F: '白を上・緑を手前にして持ち、手前の面を見たまま塗ります。',
+  R: 'キューブを左に回して、赤の面を手前に向けます（白は上のまま）。',
+  B: 'もう一度左に回して、青の面を手前に向けます。',
+  L: 'もう一度左に回して、オレンジの面を手前に向けます。',
+  U: '緑を手前に戻してから、手前に倒して白の面をこちらに向けます（青が上）。',
+  D: '緑を手前に戻してから、奥に倒して黄の面をこちらに向けます（緑が上）。',
+};
+
+/* Palette */
+const swatches = {};
+['W', 'Y', 'R', 'O', 'B', 'G', 'X'].forEach(c => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'sw ' + c;
+  b.style.background = `var(--s-${c})`; b.setAttribute('aria-label', c === 'X' ? '消しゴム' : COLOR_NAME[c]); b.title = c === 'X' ? '消しゴム' : COLOR_NAME[c];
+  b.setAttribute('aria-pressed', String(c === brush));
+  if (c === 'X') b.textContent = '消す';
+  else { const s = document.createElement('span'); s.className = 'cnt'; b.appendChild(s); }
+  b.onclick = () => setBrush(c);
+  $('palette').appendChild(b); swatches[c] = b;
+});
+function setBrush(c) { brush = c; Object.entries(swatches).forEach(([k, el]) => el.setAttribute('aria-pressed', String(k === c))); }
+
+/* Mini net (face picker) */
+const NET_POS = { U: [1, 2], L: [2, 1], F: [2, 2], R: [2, 3], B: [2, 4], D: [3, 2] };
+const miniFaces = {};
+['U', 'L', 'F', 'R', 'B', 'D'].forEach(f => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'mface';
+  b.style.gridRow = NET_POS[f][0]; b.style.gridColumn = NET_POS[f][1];
+  b.setAttribute('aria-label', `${FACE_JP[f]}の面を塗る`);
+  for (let k = 0; k < 9; k++) b.appendChild(document.createElement('i'));
+  b.onclick = () => selectFace(f, true);
+  $('mini').appendChild(b); miniFaces[f] = b;
+});
+
+/* Big face */
+const bigCells = [];
+for (let k = 0; k < 9; k++) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'cell';
+  if (k === 4) { b.classList.add('center'); b.tabIndex = -1; }
+  else {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); paintCell(FACES.indexOf(curFace) * 9 + k); });
+    b.addEventListener('pointerenter', e => { if (e.buttons === 1) paintCell(FACES.indexOf(curFace) * 9 + k); });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); paintCell(FACES.indexOf(curFace) * 9 + k); } });
+  }
+  $('bigface').appendChild(b); bigCells.push(b);
+}
+// let a finger slide across cells to paint several
+$('bigface').addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' || !e.isPrimary || e.buttons !== 1) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const k = bigCells.indexOf(el); if (k >= 0 && k !== 4) paintCell(FACES.indexOf(curFace) * 9 + k);
+});
+
+function selectFace(f, rotate) {
+  curFace = f; renderEditor();
+  if (rotate && mode === 'edit') { backView = false; $('flipView').textContent = '裏側を見る'; tweenView(faceQuat(f)); }
+}
+$('prevFace').onclick = () => selectFace(FACE_ORDER[(FACE_ORDER.indexOf(curFace) + 5) % 6], true);
+$('nextFace').onclick = () => selectFace(FACE_ORDER[(FACE_ORDER.indexOf(curFace) + 1) % 6], true);
+
+function paintCell(i) {
+  if (i % 9 === 4) return;
+  const b = boards[editing]; if (b[i] === brush) return;
+  b[i] = brush; errorCells[editing].delete(i);
+  onBoardChanged();
+}
+function renderEditor() {
+  const b = boards[editing], fi = FACES.indexOf(curFace);
+  bigCells.forEach((el, k) => {
+    const i = fi * 9 + k, c = b[i];
+    el.style.background = `var(--s-${c})`;
+    el.className = 'cell' + (k === 4 ? ' center' : '') + (c === 'X' ? ' X' : '') + (errorCells[editing].has(i) ? ' err' : '') + (k === 4 && DARK_COLORS.has(c) ? ' dark' : '');
+    if (k === 4) el.textContent = FACE_JP[curFace];
+    else el.setAttribute('aria-label', `${Math.floor(k / 3) + 1}行${k % 3 + 1}列：${COLOR_NAME[c]}`);
+  });
+  const nb = NEIGHBORS[curFace];
+  [['barT', nb[0]], ['barR', nb[1]], ['barB', nb[2]], ['barL', nb[3]]].forEach(([id, f]) => {
+    const c = FACE_COLOR[f], el = $(id);
+    el.style.background = `var(--s-${c})`; el.textContent = COLOR_NAME[c];
+    el.classList.toggle('dark', DARK_COLORS.has(c));
+  });
+  $('faceTitle').textContent = `${FACE_JP[curFace]}の面（真ん中が${COLOR_NAME[FACE_COLOR[curFace]]}）`;
+  $('faceHow').textContent = HOW[curFace] + ' まわりの色帯は、その方向にくる面の色です。';
+  const step = FACE_ORDER.indexOf(curFace);
+  $('prevFace').textContent = `← ${FACE_JP[FACE_ORDER[(step + 5) % 6]]}の面`;
+  $('nextFace').textContent = `${FACE_JP[FACE_ORDER[(step + 1) % 6]]}の面 →`;
+  FACES.forEach((f, fi2) => {
+    const el = miniFaces[f];
+    [...el.children].forEach((sq, k) => sq.style.background = `var(--s-${b[fi2 * 9 + k]})`);
+    el.setAttribute('aria-pressed', String(f === curFace));
+    el.classList.toggle('bad', [...errorCells[editing]].some(i => Math.floor(i / 9) === fi2));
+  });
+  const cnt = {}; b.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
+  Object.keys(COLOR_FACE).forEach(c => { const s = swatches[c].querySelector('.cnt'); s.textContent = (cnt[c] || 0) + '/9'; s.classList.toggle('off', (cnt[c] || 0) > 9); });
+  $('presetSel').hidden = editing !== 'tgt';
+  $('tRandom').hidden = editing !== 'cur';
+}
+function onBoardChanged() {
+  if (mode === 'play') exitPlay();
+  renderEditor(); paint3D(boards[editing]);
+  $('errors').hidden = true;
+  if (!solving) setStatus('');
+  markTabs();
+}
+function markTabs() {
+  ['cur', 'tgt'].forEach(k => {
+    const bad = errorCells[k].size > 0 || $(k === 'cur' ? 'tabCur' : 'tabTgt').dataset.bad === '1';
+    $(k === 'cur' ? 'tabCurSub' : 'tabTgtSub').innerHTML = bad ? '<span class="bad">要確認</span>' : (k === 'cur' ? 'スタート' : 'ゴール');
+  });
+}
+function setTab(k) {
+  editing = k;
+  $('tabCur').setAttribute('aria-selected', String(k === 'cur'));
+  $('tabTgt').setAttribute('aria-selected', String(k === 'tgt'));
+  if (mode === 'play') exitPlay();
+  renderEditor(); paint3D(boards[k]);
+  $('stageTag').textContent = k === 'cur' ? '今の盤面' : '作りたい盤面';
+}
+$('tabCur').onclick = () => setTab('cur');
+$('tabTgt').onclick = () => setTab('tgt');
+
+function setBoard(state) { boards[editing] = state.slice(); errorCells[editing].clear(); $(editing === 'cur' ? 'tabCur' : 'tabTgt').dataset.bad = '0'; onBoardChanged(); }
+$('tSolved').onclick = () => setBoard(SOLVED);
+$('tGray').onclick = () => { setBoard(SOLVED.map((c, i) => i % 9 === 4 ? c : 'X')); selectFace('F', true); setStatus('前の面から順番に塗ってね。'); };
+$('tRandom').onclick = () => {
+  const seq = []; let last = '';
+  while (seq.length < 20) { const f = FACES[Math.floor(Math.random() * 6)]; if (f === last) continue; last = f; seq.push({ face: f, amount: 1 + Math.floor(Math.random() * 3) }); }
+  setBoard(applySeq(SOLVED, seq));
+  $('seqIn').value = seq.map(mvStr).join(' ');
+};
+const PRESETS = [
+  ['市松模様', 'U2 D2 F2 B2 L2 R2'],
+  ['6面に点', "U D' R L' F B' U D'"],
+  ['キューブ・イン・キューブ', "F L F U' R U F2 L2 U' L' B D' B' L2 U"],
+  ['スーパーフリップ', "U R2 F B R B2 R U2 L B2 R U' D' R2 F R' L B2 U2 F2"],
+];
+PRESETS.forEach(([name, seq], i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = name; $('presetSel').appendChild(o); });
+$('presetSel').onchange = e => {
+  const p = PRESETS[+e.target.value]; if (!p) return;
+  setBoard(applySeq(SOLVED, parseMoves(p[1]))); $('seqIn').value = p[1];
+  e.target.value = '';
+};
+$('seqToggle').onclick = () => {
+  const row = $('seqRow'); row.hidden = !row.hidden; $('seqToggle').setAttribute('aria-expanded', String(!row.hidden));
+  if (!row.hidden) $('seqIn').focus();
+};
+function applySeqInput() {
+  const seq = parseMoves($('seqIn').value.trim());
+  if (!seq) { showErrors(['回し方を読み取れませんでした。R U F D L B と \' 2 だけを使ってね（例: R U R\' U\'）。']); return; }
+  setBoard(applySeq(SOLVED, seq));
+}
+$('seqGo').onclick = applySeqInput;
+$('seqIn').addEventListener('keydown', e => { if (e.key === 'Enter') applySeqInput(); });
+
+$('helpBtn').onclick = () => { $('help').hidden = false; $('helpClose').focus(); };
+$('helpClose').onclick = () => { $('help').hidden = true; };
+$('help').addEventListener('click', e => { if (e.target.id === 'help') $('help').hidden = true; });
+
+function setStatus(html, cls) { const s = $('status'); s.innerHTML = html; s.className = 'status' + (cls ? ' ' + cls : ''); }
+function showErrors(lines, title) {
+  const box = $('errors');
+  box.innerHTML = (title ? `<strong>${title}</strong>` : '') + '<ul>' + lines.map(l => `<li>${l}</li>`).join('') + '</ul>';
+  box.hidden = false;
+}
+
+/* ================= Solve ================= */
+const solveBtn = $('solveBtn');
+async function runSolve() {
+  if (solving || busy) return;
+  const errs = { cur: validate(boards.cur), tgt: validate(boards.tgt) };
+  ['cur', 'tgt'].forEach(k => {
+    errorCells[k] = new Set(errs[k].flatMap(e => e.cells));
+    $(k === 'cur' ? 'tabCur' : 'tabTgt').dataset.bad = errs[k].length ? '1' : '0';
+  });
+  markTabs();
+  if (errs.cur.length || errs.tgt.length) {
+    const k = errs[editing].length ? editing : (errs.cur.length ? 'cur' : 'tgt');
+    setTab(k);
+    const firstBad = [...errorCells[k]][0];
+    if (firstBad !== undefined) selectFace(FL[firstBad].face, true);
+    showErrors(errs[k].map(e => e.msg), k === 'cur' ? '「今の盤面」を確認してね' : '「作りたい盤面」を確認してね');
+    setStatus('');
+    return;
+  }
+  $('errors').hidden = true;
+  if (boards.cur.join('') === boards.tgt.join('')) { enterPlay([]); setStatus('今の盤面がもう作りたい盤面になっています。', 'ok'); return; }
+  solving = true; solveBtn.disabled = true;
+  if (!Solver.ready) setStatus('<span class="spin"></span>計算の準備中…（最初の1回だけ数秒かかります）');
+  await Solver.whenReady();
+  setStatus('<span class="spin"></span>手順を計算中…');
+  const result = await Solver.solve(relabel(boards.cur, boards.tgt), best => {
+    const n = best.trim() ? best.trim().split(/\s+/).length : 0;
+    setStatus(`<span class="spin"></span>もっと短い手順を探しています… いまの最短 <strong>${n}手</strong> <button class="tool" id="stopSearch" type="button">これで決定</button>`);
+    const sb = $('stopSearch'); if (sb) sb.onclick = () => Solver.stopEarly();
+  });
+  solving = false; solveBtn.disabled = false;
+  if (result === null || result === undefined) { setStatus('手順が見つかりませんでした。盤面の入力を確かめてね。'); return; }
+  const seq = parseMoves(result) || [];
+  if (applySeq(boards.cur, seq).join('') !== boards.tgt.join('')) { setStatus('計算結果の確認に失敗しました。もう一度「手順を計算」を押してみてね。'); return; }
+  enterPlay(seq);
+  setStatus(`${seq.length}手の手順が見つかりました。▶ で再生できます。`, 'ok');
+}
+solveBtn.onclick = runSolve;
+
+/* ================= Playback ================= */
+const TURN_TEXT = {
+  R: ['右の列を上へ', '右の列を下へ'], L: ['左の列を下へ', '左の列を上へ'],
+  U: ['上の段を左へ', '上の段を右へ'], D: ['下の段を右へ', '下の段を左へ'],
+  F: ['手前の面を時計回りに', '手前の面を反時計回りに'], B: ['奥の面を（正面から見て）反時計回りに', '奥の面を（正面から見て）時計回りに'],
+};
+const SUB_TEXT = { R: '右の面の縦1列', L: '左の面の縦1列', U: '上の面の横1段', D: '下の面の横1段', F: '手前の面ぜんぶ', B: '奥の面ぜんぶ（見えない側）' };
+function describe(m) {
+  const t = TURN_TEXT[m.face][m.amount === 3 ? 1 : 0];
+  return m.amount === 2 ? t.replace(/に$/, '') + ' 2回（180°）' : t + (m.face === 'F' || m.face === 'B' ? ' 90°' : '');
+}
+function enterPlay(seq) {
+  mode = 'play'; sol = seq; states = [boards.cur.slice()];
+  seq.forEach((m, i) => states.push(applyMove(states[i], m)));
+  idx = 0; playing = false;
+  $('stageTag').textContent = '再生：今の盤面から';
+  $('stageHint').textContent = '白を上・緑を手前にして持ってね ／ ドラッグで回転';
+  stage.classList.remove('paintable');
+  backView = false; $('flipView').textContent = '裏側を見る'; tweenView(FRONT_Q);
+  renderMoves(); paint3D(states[0]); updateNow();
+}
+function exitPlay() {
+  playing = false; mode = 'edit'; sol = []; states = []; idx = 0; clearArrow();
+  $('stageTag').textContent = editing === 'cur' ? '今の盤面' : '作りたい盤面';
+  $('stageHint').textContent = 'キューブのマスをタップしても塗れます ／ ドラッグで回転';
+  stage.classList.add('paintable');
+  tweenView(faceQuat(curFace));
+  renderMoves(); updateNow();
+}
+function renderMoves() {
+  const box = $('moves'); box.innerHTML = '';
+  if (!sol.length) { box.innerHTML = `<span class="empty">${mode === 'play' ? '回す必要はありません。' : '計算すると手順がここに並びます。タップでその手に移動できます。'}</span>`; return; }
+  sol.forEach((m, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mv';
+    b.innerHTML = `<small>${i + 1}</small>${mvStr(m)}`;
+    b.setAttribute('aria-label', `${i + 1}手目 ${mvStr(m)} に移動`);
+    b.onclick = () => jumpTo(i);
+    box.appendChild(b);
+  });
+}
+function updateNow() {
+  const now = $('now'), moveEls = $('moves').querySelectorAll('.mv');
+  moveEls.forEach((el, i) => { el.classList.toggle('done', i < idx); el.classList.toggle('next', i === idx); });
+  if (moveEls[idx]) moveEls[idx].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('prog').style.width = sol.length ? (idx / sol.length * 100) + '%' : '0';
+  const has = mode === 'play' && sol.length > 0;
+  $('bFirst').disabled = $('bPrev').disabled = !has || idx === 0;
+  $('bNext').disabled = $('bLast').disabled = !has || idx >= sol.length;
+  $('bPlay').disabled = !has;
+  $('playIcon').innerHTML = playing ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="M7 5v14l12-7z"/>';
+  $('bPlay').setAttribute('aria-label', playing ? '一時停止' : '再生');
+  if (!has) {
+    now.classList.add('idle'); $('nowNote').textContent = '–';
+    $('nowDesc').textContent = mode === 'play' ? 'もうできあがっています' : '盤面を入れて「手順を計算」を押してね';
+    $('nowSub').innerHTML = '&nbsp;';
+    return;
+  }
+  if (idx >= sol.length) {
+    now.classList.add('idle'); $('nowNote').textContent = '✓';
+    $('nowDesc').textContent = '完成！作りたい盤面になりました';
+    $('nowSub').textContent = `全${sol.length}手`;
+    if (!busy) clearArrow();
+    return;
+  }
+  const m = sol[idx];
+  now.classList.remove('idle');
+  $('nowNote').textContent = mvStr(m);
+  $('nowDesc').textContent = describe(m);
+  $('nowSub').textContent = `${idx + 1} / ${sol.length} 手目 ・ 回すのは${SUB_TEXT[m.face]}`;
+  if (!busy) showArrow(m);
+}
+async function stepForward() {
+  if (busy || idx >= sol.length) return;
+  busy = true; const m = sol[idx]; showArrow(m);
+  await animateTurn(m);
+  idx++; paint3D(states[idx]); busy = false; updateNow();
+}
+async function stepBack() {
+  if (busy || idx <= 0) return;
+  busy = true; const m = inv(sol[idx - 1]); showArrow(m);
+  await animateTurn(m);
+  idx--; paint3D(states[idx]); busy = false; updateNow();
+}
+function jumpTo(k) { if (busy) return; playing = false; idx = Math.max(0, Math.min(sol.length, k)); paint3D(states[idx]); updateNow(); }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function play() {
+  if (playing) { playing = false; updateNow(); return; }
+  if (idx >= sol.length) jumpTo(0);
+  playing = true; updateNow();
+  while (playing && idx < sol.length) {
+    await wait(380 / speed);
+    if (!playing) break;
+    await stepForward();
+  }
+  playing = false; updateNow();
+}
+$('bPlay').onclick = play;
+$('bNext').onclick = () => { playing = false; stepForward(); };
+$('bPrev').onclick = () => { playing = false; stepBack(); };
+$('bFirst').onclick = () => jumpTo(0);
+$('bLast').onclick = () => jumpTo(sol.length);
+$('speed').oninput = e => { speed = parseFloat(e.target.value); $('speedOut').textContent = speed + '×'; };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') $('help').hidden = true;
+  if (e.target.matches('input[type=text]') || mode !== 'play') return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); playing = false; stepForward(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); playing = false; stepBack(); }
+  else if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); play(); }
+});
+
+const retheme = () => { readColors(); arrowMat.color.set(HEX.accent); paint3D(mode === 'play' ? states[idx] : boards[editing]); };
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+mq.addEventListener && mq.addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* Boot */
+window.__cube = { validate, applySeq, parseMoves, SOLVED, relabel, boards };
+stage.classList.add('paintable');
+renderEditor(); paint3D(boards.cur); renderMoves(); updateNow();
+if (typeof Cube === 'undefined') setStatus('計算エンジンを読み込めませんでした。通信状況を確かめてページを開き直してね。');
+else {
+  setStatus('<span class="spin"></span>例として混ぜた盤面を入れて、計算の準備をしています…');
+  Solver.start();
+  Solver.whenReady().then(() => { if (mode === 'edit' && !solving) runSolve(); });
+}
+})();
+</script>
